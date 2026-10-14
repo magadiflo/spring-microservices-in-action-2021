@@ -1,0 +1,20 @@
+server:
+  port: 8888
+
+spring:
+  web:
+    error:
+      include-message: always
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config
+
+# Le dice al servidor de configuración que use este valor como clave simétrica
+encrypt:
+  key: IMSYMMETRIC

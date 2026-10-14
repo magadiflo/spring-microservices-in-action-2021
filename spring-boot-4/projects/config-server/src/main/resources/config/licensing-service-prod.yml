@@ -1,0 +1,13 @@
+example:
+  property: 'Soy el archivo licensing-service-prod.yml (prod)'
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/db_licensing_service_prod
+    username: postgres
+    password: '{cipher}27ae92102f9be38af1bfefad1db2c7029e59b43e2afd8e05cebb7e2af4ea5e98' #valor real: magadiflo
+
+logging:
+  level:
+    dev.magadiflo.licensing.app: info
+    org.hibernate.SQL: warn

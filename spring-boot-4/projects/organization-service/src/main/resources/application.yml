@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: organization-service
+  profiles:
+    active: dev
+  config:
+    import: optional:configserver:http://localhost:8888
+  # API Versioning (Spring Boot 4). Ver información en docker-kubernetes-2026
+  mvc:
+    api-version:
+      required: true
+      supported: 1,2
+      use:
+        path-segment: 1

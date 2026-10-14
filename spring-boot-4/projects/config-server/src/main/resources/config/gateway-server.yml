@@ -1,0 +1,39 @@
+server:
+  port: 8072
+
+eureka:
+  instance:
+    prefer-ip-address: true
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: organization-service-route
+              uri: lb://organization-service
+              predicates:
+                - Path=/organization/**
+              filters:
+                - RewritePath=/organization/(?<path>.*), /$\{path}
+                - RemoveRequestHeader=Cookie,Set-Cookie
+            - id: licensing-service-route
+              uri: lb://licensing-service
+              predicates:
+                - Path=/license/**
+              filters:
+                - RewritePath=/license/(?<path>.*), /$\{path}
+                - RemoveRequestHeader=Cookie,Set-Cookie
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*'
+  endpoint:
+    gateway:
+      enabled: true

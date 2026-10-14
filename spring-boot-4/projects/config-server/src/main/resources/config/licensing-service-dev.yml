@@ -1,0 +1,16 @@
+example:
+  property: 'Soy el archivo licensing-service-dev.yml (dev) - actualizado para ver el @RefreshScope'
+
+spring:
+  web:
+    error:
+      include-message: always
+  datasource:
+    url: jdbc:postgresql://localhost:5432/db_licensing_service_dev
+    username: postgres
+    password: '{cipher}27ae92102f9be38af1bfefad1db2c7029e59b43e2afd8e05cebb7e2af4ea5e98' #valor real: magadiflo
+
+logging:
+  level:
+    dev.magadiflo.licensing.app: debug
+    org.hibernate.SQL: debug
