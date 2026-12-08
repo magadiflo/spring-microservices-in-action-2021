@@ -669,8 +669,11 @@ la librería cliente de operaciones centrales de Spring Vault en el `pom.xml`:
 
 > #### 💡 ¿Por qué es necesaria esta dependencia?
 > - El módulo `spring-cloud-config-server` contiene únicamente la lógica para transformar secretos en propiedades de
+
     Spring, pero no incluye el cliente de red para comunicarse con Vault.
+
 > - La librería `spring-vault-core` proporciona la infraestructura requerida para gestionar las peticiones HTTP,
+
     autenticarse mediante tokens y procesar las respuestas de Vault. Sin esta dependencia en el classpath, el servidor
     de configuración carece de los mecanismos para conectarse y extraer los datos.
 
@@ -1113,6 +1116,33 @@ resilience4j:
     instances:
       licenseService:
 ```
+
+> 💡 **Nota: las anotaciones de Resilience4j dependen de AspectJ**
+>
+> `@CircuitBreaker` y las demás anotaciones de `Resilience4j` las ejecutan *aspectos* que solo se activan si
+> `aspectjweaver` está en el classpath. Si falta, la aplicación compila y arranca, pero **las anotaciones no tienen
+> efecto**.
+>
+> En este proyecto funciona sin declararlo porque llega **de forma transitiva**:
+>
+> ```text
+> spring-boot-starter-data-jpa → spring-boot-data-jpa → spring-aspects → aspectjweaver
+> ```
+>
+> (`spring-aop` llega por `spring-boot-starter-security`, pero por sí solo no es suficiente.)
+>
+> Esto es frágil: si más adelante se quita o se reemplaza `spring-boot-starter-data-jpa`, las anotaciones dejarían de
+> aplicarse sin ningún error. Por eso conviene declararlo de forma explícita:
+>
+> ```xml
+> <dependency>
+>     <groupId>org.springframework.boot</groupId>
+>     <artifactId>spring-boot-starter-aspectj</artifactId>
+> </dependency>
+> ```
+>
+> Para ver por dónde llega hoy:  
+> `mvn dependency:tree -Dincludes=org.aspectj,org.springframework:spring-aop`
 
 ## 🧪 Probando el CircuitBreaker con la configuración predeterminada
 
@@ -1744,6 +1774,58 @@ Spring Boot 4
 ```
 
 La versión `2.4.0` de Resilience4j introdujo precisamente el soporte para **Spring Boot 4 / Spring Cloud 5**.
+
+> 📝 **Nota: alinear las versiones de Resilience4j con el BOM (no aplicado en este proyecto)**
+>
+> En el árbol de dependencias de este proyecto, `resilience4j-spring-boot4` está en `2.4.0`, pero los demás módulos de
+> Resilience4j (`resilience4j-spring6`, `resilience4j-micrometer`, `resilience4j-circuitbreaker`,
+> `resilience4j-core`, entre otros) siguen en `2.3.0`:
+>
+> ```text
+> +- io.github.resilience4j:resilience4j-spring-boot4:jar:2.4.0:compile
+> |  +- io.github.resilience4j:resilience4j-spring6:jar:2.3.0:compile
+> |  \- io.github.resilience4j:resilience4j-micrometer:jar:2.3.0:compile
+> ```
+>
+> Esto ocurre porque `Spring Cloud CircuitBreaker 5.0.3` fija sus módulos de Resilience4j en `2.3.0`. La aplicación
+> funcionó así, pero mezclar versiones de una misma librería puede provocar errores difíciles de detectar.
+>
+> La forma de alinearlas es importar `resilience4j-bom` en el `dependencyManagement` del `pom.xml`, **antes** de
+> `spring-cloud-dependencies`:
+>
+> ```xml
+> <dependencyManagement>
+>     <dependencies>
+>         <!-- Se declara primero para que sus versiones tengan prioridad -->
+>         <dependency>
+>             <groupId>io.github.resilience4j</groupId>
+>             <artifactId>resilience4j-bom</artifactId>
+>             <version>2.4.0</version>
+>             <type>pom</type>
+>             <scope>import</scope>
+>         </dependency>
+>         <dependency>
+>             <groupId>org.springframework.cloud</groupId>
+>             <artifactId>spring-cloud-dependencies</artifactId>
+>             <version>${spring-cloud.version}</version>
+>             <type>pom</type>
+>             <scope>import</scope>
+>         </dependency>
+>     </dependencies>
+> </dependencyManagement>
+> ```
+>
+> - `dependencyManagement` **no agrega librerías**: solo define qué versión usar si una librería aparece, incluso
+>   cuando llega de forma transitiva. Por eso el BOM puede llevar todos los módulos a `2.4.0`.
+> - **El orden importa:** si dos BOM importados gestionan la misma librería, Maven usa la versión del que se declaró
+>   primero.
+> - `resilience4j-spring-boot4` **mantiene su `<version>` explícita** en `<dependencies>`, porque el BOM `2.4.0` no
+>   lo incluye.
+> - Al actualizar, hay que cambiar juntas la versión del BOM y la de `resilience4j-spring-boot4`.
+>
+> En el proyecto WebFlux
+> [spring-webflux-patterns-resilience](https://github.com/magadiflo/spring-webflux-patterns-resilience/blob/main/09.reactive-resilience-circuit-breaker-pattern.md#resilience4j---configuraci%C3%B3n)
+> sí se aplicó este ajuste, y todos los módulos pasaron a `2.4.0`.
 
 ### ✅ Verificando la solución
 
